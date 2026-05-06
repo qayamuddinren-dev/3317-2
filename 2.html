@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>日常记账工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        body {
+            background-color: #f5f7fa;
+            padding-bottom: 80px;
+        }
+        /* 顶部统计栏 */
+        .top-card {
+            background: linear-gradient(135deg, #409eff, #337ecc);
+            color: #fff;
+            padding: 25px 20px;
+            border-radius: 0 0 24px 24px;
+        }
+        .top-title {
+            font-size: 16px;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+        .balance {
+            font-size: 36px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+        }
+        .stat-item {
+            text-align: center;
+        }
+        .stat-num {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .stat-text {
+            font-size: 13px;
+            opacity: 0.85;
+            margin-top: 4px;
+        }
+        /* 输入区域 */
+        .form-box {
+            margin: 15px;
+            background: #fff;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        }
+        .input-item {
+            margin-bottom: 15px;
+        }
+        input, select {
+            width: 100%;
+            height: 50px;
+            border: 1px solid #eee;
+            border-radius: 10px;
+            padding: 0 15px;
+            font-size: 16px;
+            outline: none;
+        }
+        .type-box {
+            display: flex;
+            gap: 10px;
+        }
+        .type-btn {
+            flex: 1;
+            height: 46px;
+            border-radius: 10px;
+            border: none;
+            font-size: 16px;
+        }
+        .pay {
+            background: #fee;
+            color: #f56c6c;
+        }
+        .income {
+            background: #e8f4ff;
+            color: #409eff;
+        }
+        .type-btn.active {
+            color: #fff;
+        }
+        .pay.active {
+            background: #f56c6c;
+        }
+        .income.active {
+            background: #409eff;
+        }
+        .submit-btn {
+            width: 100%;
+            height: 50px;
+            background: #337ecc;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 17px;
+        }
+        /* 账单列表 */
+        .list-title {
+            padding: 0 20px;
+            margin: 20px 0 10px;
+            font-size: 17px;
+            color: #333;
+        }
+        .list-box {
+            margin: 0 15px;
+        }
+        .list-item {
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .list-left .note {
+            font-size: 15px;
+            color: #333;
+        }
+        .list-left .time {
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .list-right.money-out {
+            color: #f56c6c;
+            font-weight: 600;
+        }
+        .list-right.money-in {
+            color: #409eff;
+            font-weight: 600;
+        }
+        .del-btn {
+            color: #ccc;
+            font-size: 14px;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部统计 -->
+    <div class="top-card">
+        <div class="top-title">本月结余</div>
+        <div class="balance" id="balance">¥0.00</div>
+        <div class="stat-row">
+            <div class="stat-item">
+                <div class="stat-num" id="totalOut">¥0.00</div>
+                <div class="stat-text">总支出</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" id="totalIn">¥0.00</div>
+                <div class="stat-text">总收入</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 记账表单 -->
+    <div class="form-box">
+        <div class="input-item type-box">
+            <button class="type-btn pay active" data-type="out">支出</button>
+            <button class="type-btn income" data-type="in">收入</button>
+        </div>
+        <div class="input-item">
+            <input type="number" id="money" placeholder="请输入金额" step="0.01">
+        </div>
+        <div class="input-item">
+            <input type="text" id="remark" placeholder="备注（例如：餐饮、交通）">
+        </div>
+        <button class="submit-btn" onclick="addBill()">添加记录</button>
+    </div>
+
+    <!-- 账单列表 -->
+    <div class="list-title">账单列表</div>
+    <div class="list-box" id="billList"></div>
+
+    <script>
+        // 数据初始化
+        let billData = JSON.parse(localStorage.getItem('billList')) || [];
+        let currentType = 'out'; // out支出 in收入
+
+        // 类型切换
+        document.querySelectorAll('.type-btn').forEach(btn => {
+            btn.onclick = function(){
+                document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+                this.classList.add('active');
+                currentType = this.dataset.type;
+            }
+        });
+
+        // 添加账单
+        function addBill(){
+            const money = document.getElementById('money').value;
+            const remark = document.getElementById('remark').value.trim();
+            if(!money || money <= 0){
+                alert('请输入有效金额');
+                return;
+            }
+            const now = new Date();
+            const timeStr = `${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${now.getMinutes()}`;
+
+            billData.unshift({
+                type: currentType,
+                money: Number(money),
+                remark: remark || '无备注',
+                time: timeStr
+            });
+
+            saveData();
+            renderList();
+            calcTotal();
+            // 清空输入
+            document.getElementById('money').value = '';
+            document.getElementById('remark').value = '';
+        }
+
+        // 保存到本地
+        function saveData(){
+            localStorage.setItem('billList', JSON.stringify(billData));
+        }
+
+        // 计算统计
+        function calcTotal(){
+            let out = 0, inCome = 0;
+            billData.forEach(item=>{
+                if(item.type === 'out'){
+                    out += item.money;
+                }else{
+                    inCome += item.money;
+                }
+            });
+            const balance = inCome - out;
+            document.getElementById('totalOut').innerText = `¥${out.toFixed(2)}`;
+            document.getElementById('totalIn').innerText = `¥${inCome.toFixed(2)}`;
+            document.getElementById('balance').innerText = `¥${balance.toFixed(2)}`;
+        }
+
+        // 渲染账单列表
+        function renderList(){
+            const wrap = document.getElementById('billList');
+            wrap.innerHTML = '';
+            billData.forEach((item,index)=>{
+                const div = document.createElement('div');
+                div.className = 'list-item';
+                div.innerHTML = `
+                    <div class="list-left">
+                        <div class="note">${item.remark}</div>
+                        <div class="time">${item.time}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;">
+                        <div class="list-right ${item.type==='out'?'money-out':'money-in'}">
+                            ${item.type==='out'?'-':'+'}${item.money.toFixed(2)}
+                        </div>
+                        <div class="del-btn" onclick="delBill(${index})">删除</div>
+                    </div>
+                `;
+                wrap.appendChild(div);
+            });
+        }
+
+        // 删除账单
+        function delBill(index){
+            if(confirm('确定删除这条记录？')){
+                billData.splice(index,1);
+                saveData();
+                renderList();
+                calcTotal();
+            }
+        }
+
+        // 初始化页面
+        renderList();
+        calcTotal();
+    </script>
+</body>
+</html>
